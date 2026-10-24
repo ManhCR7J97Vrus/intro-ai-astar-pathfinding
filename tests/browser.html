@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiểm thử bản đồ, A* và BFS</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 850px; margin: 32px auto; padding: 0 16px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; border-bottom: 1px solid #ccc; padding: 9px; }
+    .pass { color: #176b45; } .fail { color: #ad2e2e; }
+  </style>
+</head>
+<body>
+  <h1>Kiểm thử bản đồ, A* và BFS</h1>
+  <p>Trang này dùng các bản đồ cố định để kiểm tra cả hai thuật toán. Mở trong trình duyệt; không cần Node.js.</p>
+  <p id="summary">Đang kiểm thử…</p>
+  <table>
+    <thead><tr><th>Ca kiểm thử</th><th>Kết quả</th><th>Chi tiết</th></tr></thead>
+    <tbody id="results"></tbody>
+  </table>
+  <script src="../grid.js"></script>
+  <script src="../pathfinding.js"></script>
+  <script src="cases.js"></script>
+  <script>
+    try {
+      const results = window.PathfindingTests.runTests();
+      const body = document.getElementById('results');
+      for (const result of results) {
+        const row = document.createElement('tr');
+        for (const value of [result.name, result.passed ? 'PASS' : 'FAIL', result.detail]) {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          row.appendChild(cell);
+        }
+        row.className = result.passed ? 'pass' : 'fail';
+        body.appendChild(row);
+      }
+      const passed = results.filter(result => result.passed).length;
+      const summary = document.getElementById('summary');
+      summary.textContent = passed + '/' + results.length + ' ca đạt';
+      summary.className = passed === results.length ? 'pass' : 'fail';
+    } catch (error) {
+      const summary = document.getElementById('summary');
+      summary.textContent = 'Không chạy được bộ kiểm thử: ' + error.message;
+      summary.className = 'fail';
+    }
+  </script>
+</body>
+</html>

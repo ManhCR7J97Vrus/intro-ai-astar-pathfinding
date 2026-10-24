@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A* và BFS trên lưới 20 × 20</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f3f5f7;--panel:#fff;--ink:#16202b;--mute:#5d6b79;--line:#d5dce3;--wall:#2a3643;--open:#ffffff;
+--astar:#e0a526;--bfs:#2f7fd1;--path:#1f9d6b;--start:#d6453d;--goal:#1f9d6b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--panel:#18212a;--ink:#e8edf2;--mute:#93a1af;--line:#2c3945;--wall:#6c7f92;--open:#1d2833;--astar:#f0b93a;--bfs:#5aa2ee;--path:#35c58b;--start:#ef6a62;--goal:#35c58b}}
+:root[data-theme="dark"]{--bg:#10161c;--panel:#18212a;--ink:#e8edf2;--mute:#93a1af;--line:#2c3945;--wall:#6c7f92;--open:#1d2833;--astar:#f0b93a;--bfs:#5aa2ee;--path:#35c58b;--start:#ef6a62;--goal:#35c58b}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;padding:20px 16px 32px}
+main{max-width:980px;margin:0 auto}
+h1{font-size:1.6rem;margin:0 0 4px;letter-spacing:-.01em}
+p.sub{margin:0 0 18px;color:var(--mute)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;align-items:start}
+@media (max-width:760px){.layout{grid-template-columns:1fr}}
+.board{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair;border-radius:4px}
+.side{display:flex;flex-direction:column;gap:12px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:inherit;font-weight:600;padding:12px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--bfs);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+#bA{background:var(--astar);border-color:var(--astar);color:#1b1500;grid-column:1}
+#bB{background:var(--bfs);border-color:var(--bfs);color:#fff;grid-column:2}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font-size:1rem;margin:0 0 8px}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:4px 0;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:500}
+td:nth-child(n+2),th:nth-child(n+2){text-align:right}
+tr:last-child td{border-bottom:0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--mute);font-size:.88rem}
+#msg{min-height:1.5em;color:var(--mute);font-size:.92rem;margin:0}
+label{display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--mute)}
+input[type=range]{flex:1}
+.comparison-panel{margin-top:18px;overflow:hidden}
+.comparison-controls{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:12px 0}
+.comparison-controls label{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.comparison-controls select,.comparison-controls input{font:inherit;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.comparison-controls input{width:120px}
+.comparison-panel table{min-width:680px}
+.comparison-panel th,.comparison-panel td{padding:7px 9px;border-bottom:1px solid var(--line)}
+.comparison-panel th:first-child,.comparison-panel td:first-child,.comparison-panel th:nth-child(2),.comparison-panel td:nth-child(2){text-align:left}
+.comparison-note{color:var(--mute);font-size:.9rem}
+.comparison-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-top:14px}
+.chart-card{border:1px solid var(--line);border-radius:8px;padding:12px}
+.chart-card h3{font-size:.98rem;margin:0 0 10px}
+.metric-chart{margin-top:10px}
+.metric-title{font-size:.84rem;color:var(--mute);margin-bottom:4px}
+.bar-row{display:grid;grid-template-columns:34px minmax(40px,1fr) 76px;align-items:center;gap:7px;margin:5px 0;font-size:.82rem}
+.bar-track{height:14px;background:var(--bg);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;min-width:0;border-radius:4px}
+.bar-fill.astar{background:var(--astar)}
+.bar-fill.bfs{background:var(--bfs)}
+.bar-value{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+<h1>A* và BFS trên lưới 20 × 20</h1>
+<p class="sub">Di chuyển 4 hướng, mỗi bước chi phí 1. A* dùng khoảng cách Manhattan.</p>
+<div class="layout">
+  <div class="board"><canvas id="cv" width="800" height="800" aria-label="Bản đồ lưới"></canvas></div>
+  <div class="side">
+    <div class="btns">
+      <button id="bA">Chạy A*</button>
+      <button id="bB">Chạy BFS</button>
+      <button id="bR">Xóa kết quả</button>
+      <button id="bM">Bản đồ ngẫu nhiên</button>
+    </div>
+    <label>Tốc độ <input id="sp" type="range" min="1" max="60" value="25" aria-label="Tốc độ"></label>
+    <p id="msg">Nhấp hoặc kéo trên lưới để vẽ vật cản. Kéo ô S hoặc G để đổi vị trí.</p>
+    <div class="card">
+      <h2>Kết quả lần chạy riêng</h2>
+      <table>
+        <tr><th></th><th>Số bước</th><th>Ô mở rộng</th><th>ms</th></tr>
+        <tr><td><span class="dot" style="background:var(--astar)"></span>A*</td><td id="aC">–</td><td id="aE">–</td><td id="aT">–</td></tr>
+        <tr><td><span class="dot" style="background:var(--bfs)"></span>BFS</td><td id="bC">–</td><td id="bE">–</td><td id="bT">–</td></tr>
+      </table>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--start)"></span>S bắt đầu</span>
+      <span><span class="dot" style="background:var(--goal)"></span>G đích</span>
+      <span><span class="dot" style="background:var(--wall)"></span>Vật cản</span>
+      <span><span class="dot" style="background:var(--path)"></span>Đường đi</span>
+    </div>
+  </div>
+</div>
+<section class="card comparison-panel" aria-labelledby="comparisonTitle">
+  <h2 id="comparisonTitle">So sánh A* và BFS</h2>
+  <p class="comparison-note">Bản đồ dùng để so sánh sẽ được ghi cùng kết quả. Thời gian đo không gồm hoạt ảnh.</p>
+  <div class="comparison-controls">
+    <label for="comparisonMode">Bộ bản đồ
+      <select id="comparisonMode">
+        <option value="current">Bản đồ đang hiển thị</option>
+        <option value="standard">Bốn bản đồ chuẩn</option>
+      </select>
+    </label>
+    <label for="comparisonRepeats">Số lần chạy mỗi thuật toán
+      <input id="comparisonRepeats" type="number" min="1" max="1000" value="100">
+    </label>
+    <button id="comparisonRun">Chạy so sánh</button>
+    <button id="comparisonCsv" disabled>Tải CSV</button>
+  </div>
+  <details id="standardMapInfo" class="comparison-note" hidden>
+    <summary>Bốn bản đồ chuẩn gồm những gì?</summary>
+    <ul>
+      <li><b>Bản đồ trống:</b> không có vật cản; S ở (0,0), G ở (19,19).</li>
+      <li><b>Bản đồ mẫu:</b> tường dọc ở cột 9, có khe tại hàng 9.</li>
+      <li><b>Tường có khe:</b> tường ngang ở hàng 1, chỉ mở tại cột 19; đường đi phải vòng lên khe.</li>
+      <li><b>Tường kín:</b> tường ngang chặn hoàn toàn đường giữa S và G.</li>
+    </ul>
+  </details>
+  <p id="comparisonMessage" class="comparison-note" aria-live="polite">Chọn chế độ và nhấn “Chạy so sánh”.</p>
+  <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Bản đồ</th><th>Thuật toán</th><th>S → G</th><th>Vật cản</th><th>Có đường?</th><th>Số bước</th><th>Ô mở rộng</th><th>ms trung bình</th></tr></thead>
+      <tbody id="comparisonResults"></tbody>
+    </table>
+  </div>
+  <p class="comparison-note">Biểu đồ co thanh theo giá trị lớn hơn của từng chỉ số trong mỗi bản đồ; số bên cạnh thanh là giá trị đo được.</p>
+  <div id="comparisonCharts" class="comparison-charts" aria-label="Biểu đồ so sánh A* và BFS"></div>
+</section>
+</main>
+<script src="grid.js"></script>
+<script src="pathfinding.js"></script>
+<script src="comparison.js"></script>
+<script>
+const {N, key, astar, bfs} = window.Pathfinding;
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d'), CS=cv.width/N;
+let grid=window.GridMap.sampleGrid();
+let start=[0,0], goal=[N-1,N-1];
+let overlay=null, timer=null, drag=null;
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- vẽ ---------- */
+function draw(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    ctx.fillStyle=grid[r][c]?css('--wall'):css('--open');
+    ctx.fillRect(c*CS,r*CS,CS,CS);
+  }
+  if(overlay){
+    const col=css(overlay.color);
+    for(const [r,c,t] of overlay.cells){
+      ctx.globalAlpha=t==='closed'?.55:.22;ctx.fillStyle=col;ctx.fillRect(c*CS,r*CS,CS,CS);
+    }
+    ctx.globalAlpha=1;
+    if(overlay.path.length){
+      ctx.strokeStyle=css('--path');ctx.lineWidth=CS*.32;ctx.lineJoin=ctx.lineCap='round';ctx.beginPath();
+      overlay.path.forEach(([r,c],i)=>{const x=c*CS+CS/2,y=r*CS+CS/2;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
+    }
+  }
+  ctx.strokeStyle=css('--line');ctx.lineWidth=1;ctx.beginPath();
+  for(let i=0;i<=N;i++){ctx.moveTo(i*CS+.5,0);ctx.lineTo(i*CS+.5,cv.height);ctx.moveTo(0,i*CS+.5);ctx.lineTo(cv.width,i*CS+.5)}
+  ctx.stroke();
+  for(const [p,col,ch] of [[start,'--start','S'],[goal,'--goal','G']]){
+    ctx.fillStyle=css(col);ctx.beginPath();ctx.arc(p[1]*CS+CS/2,p[0]*CS+CS/2,CS*.38,0,7);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='700 '+CS*.45+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(ch,p[1]*CS+CS/2,p[0]*CS+CS/2+1);
+  }
+}
+
+/* ---------- chạy và hoạt ảnh ---------- */
+function stop(){clearInterval(timer);timer=null;$('bA').disabled=$('bB').disabled=false}
+function clearAll(){stop();overlay=null;draw()}
+function run(name){
+  stop();
+  const fn=name==='A*'?astar:bfs,pre=name==='A*'?'a':'b';
+  const t0=performance.now();let res;
+  try{res=fn(grid,start,goal)}catch(err){$('msg').textContent=err.message;return}
+  const ms=(performance.now()-t0).toFixed(2);
+  $(pre+'C').textContent=res.found?res.cost:'Không có';
+  $(pre+'E').textContent=res.expanded_count;$(pre+'T').textContent=ms;
+  overlay={color:name==='A*'?'--astar':'--bfs',cells:[],path:[]};
+  const m=new Map();let i=0;
+  $('bA').disabled=$('bB').disabled=true;
+  $('msg').textContent='Đang chạy '+name+'…';
+  const per=()=>Math.max(1,+$('sp').value);
+  timer=setInterval(()=>{
+    for(let k=0;k<per()&&i<res.trace.length;k++,i++){
+      const s=res.trace[i];const kk=key(...s.cur);
+      if(s.type==='closed'||!m.has(kk)) m.set(kk,s.type);
+    }
+    overlay.cells=[...m].map(([k,t])=>[Math.floor(k/N),k%N,t]);
+    if(i>=res.trace.length){
+      overlay.path=res.path;stop();
+      $('msg').textContent=res.found?name+': tìm thấy đường đi '+res.cost+' bước, mở rộng '+res.expanded_count+' ô.':name+': không có đường đi.';
+    }
+    draw();
+  },30);
+}
+$('bA').onclick=()=>run('A*');
+$('bB').onclick=()=>run('BFS');
+$('bR').onclick=()=>{clearAll();['a','b'].forEach(p=>['C','E','T'].forEach(x=>$(p+x).textContent='–'));$('msg').textContent='Đã xóa kết quả.'};
+$('bM').onclick=()=>{
+  clearAll();
+  grid=window.GridMap.randomGrid(start,goal);draw();
+};
+
+/* ---------- so sánh lặp lại và xuất CSV ---------- */
+let comparisonRows=[];
+const comparisonBody=$('comparisonResults');
+const comparisonCsv=$('comparisonCsv');
+const comparisonCharts=$('comparisonCharts');
+$('comparisonMode').onchange=()=>{
+  $('standardMapInfo').hidden=$('comparisonMode').value!=='standard';
+};
+$('comparisonRun').onclick=()=>{
+  try{
+    const repeats=Number($('comparisonRepeats').value);
+    const current=$('comparisonMode').value==='current'
+      ? {name:'Bản đồ hiện tại',grid:grid.map(row=>row.slice()),start:[...start],goal:[...goal]}
+      : null;
+    comparisonRows=window.Comparison.runComparison(repeats,current);
+    comparisonBody.replaceChildren();
+    comparisonCharts.replaceChildren();
+    for(const item of comparisonRows){
+      const tr=document.createElement('tr');
+      const values=[item.map,item.algorithm,item.start+' → '+item.goal,item.wall_count,
+        item.found?'Có':'Không',item.cost===null?'—':item.cost,item.expanded_count,item.average_ms.toFixed(4)];
+      for(const value of values){const td=document.createElement('td');td.textContent=value;tr.appendChild(td)}
+      comparisonBody.appendChild(tr);
+    }
+    const byMap=new Map();
+    for(const item of comparisonRows){
+      if(!byMap.has(item.map))byMap.set(item.map,[]);
+      byMap.get(item.map).push(item);
+    }
+    for(const [mapName,items] of byMap){
+      const card=document.createElement('div');card.className='chart-card';
+      const title=document.createElement('h3');title.textContent=mapName;card.appendChild(title);
+      for(const [metric,label,format] of [
+        ['expanded_count','Ô mở rộng',value=>String(value)],
+        ['average_ms','Thời gian trung bình (ms)',value=>value.toFixed(4)]
+      ]){
+        const max=Math.max(...items.map(item=>item[metric]));
+        const block=document.createElement('div');block.className='metric-chart';
+        const heading=document.createElement('div');heading.className='metric-title';heading.textContent=label;block.appendChild(heading);
+        for(const item of items){
+          const row=document.createElement('div');row.className='bar-row';
+          const name=document.createElement('span');name.textContent=item.algorithm;row.appendChild(name);
+          const track=document.createElement('div');track.className='bar-track';
+          const fill=document.createElement('div');fill.className='bar-fill '+(item.algorithm==='A*'?'astar':'bfs');
+          fill.style.width=(max>0?item[metric]/max*100:0)+'%';
+          fill.setAttribute('aria-label',item.algorithm+' '+format(item[metric]));
+          track.appendChild(fill);row.appendChild(track);
+          const value=document.createElement('span');value.className='bar-value';value.textContent=format(item[metric]);row.appendChild(value);
+          block.appendChild(row);
+        }
+        card.appendChild(block);
+      }
+      comparisonCharts.appendChild(card);
+    }
+    comparisonCsv.disabled=false;
+    $('comparisonMessage').textContent='Đã tạo '+comparisonRows.length+' dòng. Kết quả và CSV lưu S/G cùng ma trận tại thời điểm bấm chạy.';
+  }catch(err){
+    comparisonRows=[];comparisonBody.replaceChildren();comparisonCharts.replaceChildren();comparisonCsv.disabled=true;
+    $('comparisonMessage').textContent='Không thể so sánh: '+err.message;
+  }
+};
+comparisonCsv.onclick=()=>{
+  const blob=new Blob(['\ufeff',window.Comparison.toCsv(comparisonRows)],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='so_sanh_astar_bfs.csv';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),0);
+};
+
+/* ---------- chỉnh bản đồ ---------- */
+function cell(e){
+  const b=cv.getBoundingClientRect();
+  return [Math.min(N-1,Math.max(0,Math.floor((e.clientY-b.top)/b.height*N))),Math.min(N-1,Math.max(0,Math.floor((e.clientX-b.left)/b.width*N)))];
+}
+const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+cv.addEventListener('pointerdown',e=>{
+  const p=cell(e);cv.setPointerCapture(e.pointerId);
+  if(timer)stop();
+  overlay=null;
+  if(same(p,start))drag='S';else if(same(p,goal))drag='G';
+  else{drag=grid[p[0]][p[1]]?'erase':'draw';grid[p[0]][p[1]]=drag==='draw'?1:0}
+  draw();
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag)return;const p=cell(e);
+  if(drag==='S'&&!same(p,goal)){start=p;grid[p[0]][p[1]]=0}
+  else if(drag==='G'&&!same(p,start)){goal=p;grid[p[0]][p[1]]=0}
+  else if(drag==='draw'||drag==='erase'){if(!same(p,start)&&!same(p,goal))grid[p[0]][p[1]]=drag==='draw'?1:0}
+  draw();
+});
+['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>drag=null));
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+draw();
+</script>
+</body>
+</html>
